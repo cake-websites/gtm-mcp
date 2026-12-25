@@ -32,6 +32,16 @@ function accessFromEnv(env: NodeJS.ProcessEnv): GtmAccessPolicy {
     );
   }
 
+  // Catches a bad log path at startup only. A write that fails later is reported
+  // on stderr by audit() below and does not stop the edit.
+  try {
+    appendFileSync(auditLog, "");
+  } catch (error) {
+    throw new Error(
+      `GTM_AUDIT_LOG is not writable: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
   return {
     mode: "edit",
     accountAllowlist,

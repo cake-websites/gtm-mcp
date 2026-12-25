@@ -242,6 +242,18 @@ assert.equal(
   "edit mode without allowlist must exit 1",
 );
 
+// Cake fork: an audit log that is unwritable at startup stops edit mode.
+const editUnwritableLog = await run(
+  { ...editEnv, GTM_AUDIT_LOG: "/dev/null/audit.jsonl" },
+  "",
+);
+assert.equal(
+  editUnwritableLog.code,
+  1,
+  "edit mode with an unwritable audit log must exit 1",
+);
+assert.match(editUnwritableLog.stderr, /GTM_AUDIT_LOG is not writable/);
+
 // Cake fork: registerTool() bypasses the allowlists, so it must fail closed.
 const { accessControlledServer } =
   await import("../packages/core/dist/index.js");

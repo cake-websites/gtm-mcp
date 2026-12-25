@@ -10,6 +10,7 @@ import {
   paginateArray,
 } from "../utils/index.js";
 import Schema$Folder = tagmanager_v2.Schema$Folder;
+import Schema$FolderEntities = tagmanager_v2.Schema$FolderEntities;
 
 const PayloadSchema = FolderSchema.omit({
   accountId: true,
@@ -260,14 +261,29 @@ export const folderActions = (
               throw new Error(`folderId is required for ${action} action`);
             }
 
-            const response =
-              await tagmanager.accounts.containers.workspaces.folders.entities({
-                path: `accounts/${accountId}/containers/${containerId}/workspaces/${workspaceId}/folders/${folderId}`,
-              });
+            const entities: Required<
+              Pick<Schema$FolderEntities, "tag" | "trigger" | "variable">
+            > = { tag: [], trigger: [], variable: [] };
+            let currentPageToken = "";
+
+            do {
+              const { data } =
+                await tagmanager.accounts.containers.workspaces.folders.entities(
+                  {
+                    path: `accounts/${accountId}/containers/${containerId}/workspaces/${workspaceId}/folders/${folderId}`,
+                    pageToken: currentPageToken,
+                  },
+                );
+
+              entities.tag.push(...(data.tag ?? []));
+              entities.trigger.push(...(data.trigger ?? []));
+              entities.variable.push(...(data.variable ?? []));
+              currentPageToken = data.nextPageToken || "";
+            } while (currentPageToken);
 
             return {
               content: [
-                { type: "text", text: JSON.stringify(response.data, null, 2) },
+                { type: "text", text: JSON.stringify(entities, null, 2) },
               ],
             };
           }
