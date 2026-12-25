@@ -55,12 +55,14 @@ export const containerActions = (
         ),
       accountId: z
         .string()
-        .describe("The unique ID of the GTM Account containing the container."),
+        .describe(
+          "The unique ID of the GTM Account containing the container. Ignored for 'lookup'.",
+        ),
       containerId: z
         .string()
         .optional()
         .describe(
-          "The unique ID of the GTM Container. Required for 'get', 'update', 'remove', 'combine', 'lookup', 'moveTagId', and 'snippet' actions.",
+          "The unique ID of the GTM Container. Required for 'get', 'update', 'remove', 'combine', 'moveTagId', and 'snippet' actions.",
         ),
       destinationId: z
         .string()

@@ -12,6 +12,7 @@ export async function getTagManagerClient(
 
     return tagmanager({
       version: "v2",
+      timeout: 30_000,
       headers: {
         Authorization: `Bearer ${token}`,
       },

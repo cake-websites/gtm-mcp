@@ -113,9 +113,11 @@ export const environmentActions = (
               await tagmanager.accounts.containers.environments.get({
                 path: `accounts/${accountId}/containers/${containerId}/environments/${environmentId}`,
               });
+            const environment = { ...response.data };
+            delete environment.authorizationCode;
             return {
               content: [
-                { type: "text", text: JSON.stringify(response.data, null, 2) },
+                { type: "text", text: JSON.stringify(environment, null, 2) },
               ],
             };
           }
@@ -131,7 +133,13 @@ export const environmentActions = (
                 });
 
               if (response.data.environment) {
-                all = all.concat(response.data.environment);
+                all = all.concat(
+                  response.data.environment.map((item) => {
+                    const environment = { ...item };
+                    delete environment.authorizationCode;
+                    return environment;
+                  }),
+                );
               }
 
               currentPageToken = response.data.nextPageToken || "";

@@ -52,6 +52,7 @@ export async function requestGoogleToken(
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(params).toString(),
+    signal: AbortSignal.timeout(30_000),
   });
 
   const body = (await response
