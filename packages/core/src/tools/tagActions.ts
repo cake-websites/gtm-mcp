@@ -213,6 +213,10 @@ export const tagActions = (
               throw new Error(`tagId is required for ${action} action`);
             }
 
+            if (!fingerprint) {
+              throw new Error(`fingerprint is required for ${action} action`);
+            }
+
             const response =
               await tagmanager.accounts.containers.workspaces.tags.revert({
                 path: `accounts/${accountId}/containers/${containerId}/workspaces/${workspaceId}/tags/${tagId}`,

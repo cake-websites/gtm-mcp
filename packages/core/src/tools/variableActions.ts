@@ -217,6 +217,10 @@ export const variableActions = (
               throw new Error(`variableId is required for ${action} action`);
             }
 
+            if (!fingerprint) {
+              throw new Error(`fingerprint is required for ${action} action`);
+            }
+
             const response =
               await tagmanager.accounts.containers.workspaces.variables.revert({
                 path: `accounts/${accountId}/containers/${containerId}/workspaces/${workspaceId}/variables/${variableId}`,

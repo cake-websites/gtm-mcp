@@ -23,7 +23,7 @@
     "deploy": "npm run deploy -w gtm-mcp-worker",
     "changeset": "changeset",
     "release": "npm run build && changeset publish",
-    "smoke": "node scripts/smoke-cli.mjs"
+    "smoke": "node scripts/smoke-cli.mjs && node scripts/smoke-core.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.27.0",

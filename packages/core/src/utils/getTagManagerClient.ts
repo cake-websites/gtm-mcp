@@ -15,6 +15,9 @@ export async function getTagManagerClient(
       headers: {
         Authorization: `Bearer ${token}`,
       },
+      // The default also repeats PUT. A repeat of an update that did land fails
+      // on its used fingerprint, which reports a saved change as a conflict.
+      retryConfig: { httpMethodsToRetry: ["GET", "HEAD", "OPTIONS"] },
     });
   } catch (error) {
     log("Error creating Tag Manager client:", error);

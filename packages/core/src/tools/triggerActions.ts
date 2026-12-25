@@ -213,6 +213,10 @@ export const triggerActions = (
               throw new Error(`triggerId is required for ${action} action`);
             }
 
+            if (!fingerprint) {
+              throw new Error(`fingerprint is required for ${action} action`);
+            }
+
             const response =
               await tagmanager.accounts.containers.workspaces.triggers.revert({
                 path: `accounts/${accountId}/containers/${containerId}/workspaces/${workspaceId}/triggers/${triggerId}`,
