@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { createErrorResponse } from "./utils/index.js";
+import { createErrorResponse, log } from "./utils/index.js";
 
 /**
  * Cake fork: the only tools and actions this server exposes. Anything not
@@ -57,6 +57,7 @@ export const PARAM_ACTIONS: Record<string, readonly string[]> = {
   changeStatus: ["resolveConflict"],
   "gtm_account.config": ["update"],
   "gtm_built_in_variable.type": ["revert", "remove"],
+  "gtm_built_in_variable.types": ["create", "remove"],
   "gtm_folder.tagId": ["moveEntitiesToFolder"],
   "gtm_folder.triggerId": ["moveEntitiesToFolder"],
   "gtm_folder.variableId": ["moveEntitiesToFolder"],
@@ -80,7 +81,7 @@ export type GtmAuditEntry = {
   tool: string;
   action: string;
   ids: Record<string, string>;
-  result: "ok" | "error" | "refused";
+  result: "attempt" | "ok" | "error" | "refused";
 };
 
 export type GtmAccessPolicy =
@@ -147,7 +148,10 @@ export function accessControlledServer(
     const [name, description, schema, handler] = args as ToolArgs;
     const allowed = READ_ONLY_ACTIONS[name];
 
-    if (allowed === undefined) return;
+    if (allowed === undefined) {
+      log(`Skipping tool ${name}: not in the access allowlist`);
+      return;
+    }
     if (allowed === null) {
       if ("action" in schema) {
         throw new Error(`${name} has an action parameter but no allowlist`);
@@ -190,7 +194,11 @@ export function accessControlledServer(
           !(typeof value === "string" && NUMERIC_ID.test(value)),
       );
       if (badId) {
-        edit.audit?.({ ...entry, result: "refused" });
+        try {
+          edit.audit?.({ ...entry, result: "refused" });
+        } catch {
+          log("Audit log write failed for refused edit");
+        }
         return createErrorResponse(
           `${name} ${action} refused: ${badId[0]} must be a numeric GTM ID`,
           "access",
@@ -200,22 +208,58 @@ export function accessControlledServer(
         typeof toolArgs.accountId !== "string" ||
         !edit.accountAllowlist.includes(toolArgs.accountId)
       ) {
-        edit.audit?.({ ...entry, result: "refused" });
+        try {
+          edit.audit?.({ ...entry, result: "refused" });
+        } catch {
+          log("Audit log write failed for refused edit");
+        }
         return createErrorResponse(
           `${name} ${action} refused: GTM account ${String(toolArgs.accountId)} is not in this server's allowlist`,
           "access",
         );
       }
 
-      const result = (await handler(toolArgs, extra)) as {
+      try {
+        edit.audit?.({ ...entry, result: "attempt" });
+      } catch {
+        return createErrorResponse(
+          `${name} ${action} refused: audit log write failed`,
+          "access",
+        );
+      }
+
+      let result: {
         isError?: boolean;
-        content?: { text?: string }[];
+        content?: { type?: string; text?: string }[];
       };
-      edit.audit?.({
-        ...entry,
-        ids: { ...createdIds(result), ...entry.ids },
-        result: result?.isError ? "error" : "ok",
-      });
+      try {
+        result = (await handler(toolArgs, extra)) as typeof result;
+      } catch (error) {
+        result = createErrorResponse(`${name} ${action} failed`, error);
+      }
+      if (
+        result.isError &&
+        result.content?.some((item) =>
+          /timed?\s*out|timeout|abort/i.test(item.text ?? ""),
+        )
+      ) {
+        result.content.push({
+          type: "text",
+          text: "The edit outcome is unknown. Re-read the resource before retrying.",
+        });
+      }
+      try {
+        edit.audit?.({
+          ...entry,
+          ids: { ...createdIds(result), ...entry.ids },
+          result: result?.isError ? "error" : "ok",
+        });
+      } catch {
+        result.content?.push({
+          type: "text",
+          text: "Warning: the audit log could not record the edit outcome.",
+        });
+      }
       return result;
     };
 

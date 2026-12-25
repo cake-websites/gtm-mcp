@@ -282,10 +282,63 @@ await registered[3](
   {},
 );
 assert.equal(
-  auditEntries[0]?.ids?.tagId,
+  auditEntries[1]?.ids?.tagId,
   "42",
   "audit must record created tagId",
 );
+
+assert.equal(auditEntries[0].result, "attempt");
+let calls = 0;
+let auditCalls = 0;
+accessControlledServer(
+  { tool: (...args) => (registered = args) },
+  {
+    mode: "edit",
+    accountAllowlist: ["1"],
+    audit: () => {
+      auditCalls++;
+      throw new Error("disk");
+    },
+  },
+).tool("gtm_tag", "d", {}, async () => {
+  calls++;
+  return { content: [{ type: "text", text: "saved" }] };
+});
+const args = { action: "create", accountId: "1" };
+const blocked = await registered[3](args, {});
+assert.ok(blocked.isError);
+assert.equal(calls, 0);
+accessControlledServer(
+  { tool: (...args) => (registered = args) },
+  {
+    mode: "edit",
+    accountAllowlist: ["1"],
+    audit: () => {
+      if (++auditCalls > 1) throw new Error("disk");
+    },
+  },
+).tool("gtm_tag", "d", {}, async () => {
+  calls++;
+  return { content: [{ type: "text", text: "saved" }] };
+});
+auditCalls = 0;
+const saved = await registered[3](args, {});
+assert.equal(saved.isError, undefined);
+assert.match(saved.content[1].text, /Warning.*audit log/);
+assert.equal(calls, 1);
+accessControlledServer(
+  { tool: (...args) => (registered = args) },
+  {
+    mode: "edit",
+    accountAllowlist: ["1"],
+    audit: (entry) => auditEntries.push(entry),
+  },
+).tool("gtm_tag", "d", {}, async () => ({
+  isError: true,
+  content: [{ type: "text", text: "request timed out" }],
+}));
+const timedOut = await registered[3](args, {});
+assert.match(timedOut.content[1].text, /outcome is unknown.*Re-read/);
 
 // Cake fork: a non-numeric ID could path-traverse to another account, so writes refuse it.
 const traversal = await registered[3](

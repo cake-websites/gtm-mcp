@@ -49,13 +49,7 @@ export const builtInVariableActions = (
       types: z
         .array(z.string())
         .optional()
-        .describe(
-          "Array of built-in variable types. Optional for 'list' action.",
-        ),
-      pageToken: z
-        .string()
-        .optional()
-        .describe("A token for pagination. Optional for 'list' action."),
+        .describe("Array of built-in variable types. Required for 'create'."),
       page: z
         .number()
         .min(1)

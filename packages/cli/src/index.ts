@@ -32,8 +32,7 @@ function accessFromEnv(env: NodeJS.ProcessEnv): GtmAccessPolicy {
     );
   }
 
-  // Catches a bad log path at startup only. A write that fails later is reported
-  // on stderr by audit() below and does not stop the edit.
+  // Check the log before accepting edits.
   try {
     appendFileSync(auditLog, "");
   } catch (error) {
@@ -46,11 +45,7 @@ function accessFromEnv(env: NodeJS.ProcessEnv): GtmAccessPolicy {
     mode: "edit",
     accountAllowlist,
     audit: (entry): void => {
-      try {
-        appendFileSync(auditLog, `${JSON.stringify(entry)}\n`);
-      } catch (error) {
-        console.error(`[${PACKAGE_NAME}] audit log write failed:`, error);
-      }
+      appendFileSync(auditLog, `${JSON.stringify(entry)}\n`);
     },
   };
 }

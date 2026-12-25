@@ -22,6 +22,7 @@ const fetchImplementation = async (input, init) => {
 };
 const send = Gaxios.prototype.request;
 Gaxios.prototype.request = function (options) {
+  assert.equal(options.timeout, 30_000);
   return send.call(this, { ...options, fetchImplementation });
 };
 globalThis.fetch = async (input) => assert.fail(`unmocked fetch: ${input}`);
@@ -148,5 +149,38 @@ const read = await call(
 );
 assert.equal(requests.length, 2, "a read must be retried");
 assert.deepEqual(JSON.parse(read.text), { tagId: "7" });
+
+for (const action of ["get", "list"]) {
+  const result = await call(
+    "gtm_environment",
+    {
+      action,
+      accountId: "1",
+      containerId: "2",
+      environmentId: "3",
+      page: 1,
+      itemsPerPage: 50,
+    },
+    () => ({
+      body:
+        action === "get"
+          ? { name: "test", authorizationCode: "private" }
+          : { environment: [{ name: "test", authorizationCode: "private" }] },
+    }),
+  );
+  assert.match(result.text, /test/);
+  assert.doesNotMatch(result.text, /authorizationCode|private/);
+}
+
+const { requestGoogleToken } =
+  await import("../packages/core/dist/auth/tokenCache.js");
+globalThis.fetch = async (_url, options) => {
+  assert.ok(options.signal instanceof AbortSignal);
+  return Response.json({ access_token: "test" });
+};
+assert.equal(
+  (await requestGoogleToken("https://example.invalid/token", {})).accessToken,
+  "test",
+);
 
 console.log("smoke-core: ok");
